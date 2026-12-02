@@ -1,0 +1,4 @@
+2026-11-23 21:52:10 [info] [create-booking] Step 1: POST /booking for Helper Creator (price 640)
+2026-11-23 21:52:11 [info] [create-booking] Step 1: server responded with status 200
+2026-11-23 21:52:11 [info] [create-booking] Step 2: verifying booking id 1351 echoes the payload
+2026-11-23 21:52:11 [info] [create-booking] Step 2: booking 1351 verified OK

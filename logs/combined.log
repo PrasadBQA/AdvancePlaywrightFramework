@@ -26,3 +26,18 @@
 2026-11-17 21:33:55 [info] Created auth token for PUT booking flow 
 2026-11-17 21:33:55 [info] Created booking id for update: 2054
 2026-11-17 21:33:56 [info] Updated booking id 2054: Pramod Dutta
+2026-11-18 19:47:38 [info] Created auth token for PUT booking flow 
+2026-11-18 19:47:38 [info] Created booking id for update: 6195
+2026-11-18 19:47:38 [info] Updated booking id 6195: Pramod Dutta
+2026-11-18 19:49:40 [info] Created auth token for PUT booking flow 
+2026-11-18 19:49:40 [info] Created booking id for update: 99
+2026-11-18 19:49:41 [info] Updated booking id 99: Pramod Dutta
+2026-11-18 19:52:49 [info] Created auth token for PUT booking flow 
+2026-11-18 19:52:49 [info] Created booking id for update: 1746
+2026-11-18 19:52:49 [info] Updated booking id 1746: Pramod Dutta
+2026-11-22 07:26:34 [info] Created booking id for CRUD flow: 3673
+2026-11-22 07:26:35 [info] Updated booking id 3673: Pramod Dutta
+2026-11-23 21:52:10 [info] [create-booking] Step 1: POST /booking for Helper Creator (price 640)
+2026-11-23 21:52:11 [info] [create-booking] Step 1: server responded with status 200
+2026-11-23 21:52:11 [info] [create-booking] Step 2: verifying booking id 1351 echoes the payload
+2026-11-23 21:52:11 [info] [create-booking] Step 2: booking 1351 verified OK

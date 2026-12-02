@@ -505,6 +505,157 @@ test.describe('Restful Booker booking API', () => {
 
 ---
 
+### JSONPath and JSON Schema Validation
+
+Use the simplest assertion that answers the test question. For a small response, destructure it and compare the returned booking with the request payload:
+
+```ts
+const { bookingid, booking } = response;
+
+expect(bookingid).toBeGreaterThan(0);
+expect(booking).toEqual(payload);
+```
+
+For a nested field in a more complex response, JSONPath can select just the value to check:
+
+```ts
+const firstname = JSONPath({
+  path: '$.booking.firstname',
+  json: response,
+  wrap: false,
+});
+
+expect(firstname).toBe(payload.firstname);
+```
+
+JSONPath is useful for querying and asserting selected values; it does not validate the overall response structure. Writing a separate value assertion for every field in a large response can be noisy and hard to maintain.
+
+A **JSON Schema** describes a JSON document's structure: its properties, data types, required fields, allowed values, and formats. Schema validation checks an actual response against those rules and reports whether it passed, with validation errors when it did not. This makes it practical to check that required fields and types stay correct across many responses without asserting every field's specific value.
+
+For example, the booking response schema is kept in [`src/testdata/jsonschema/create-booking.schema.json`](./src/testdata/jsonschema/create-booking.schema.json). It requires `bookingid` and `booking`, and defines the types and required fields inside the booking. JSON Schema types include `string`, `number`, `integer`, `boolean`, `object`, `array`, and `null`. Fields listed in `required` must exist; fields only listed under `properties` are optional. `additionalProperties: false` also rejects fields not declared in the schema, so use it when the API contract should reject extra properties.
+
+AJV validates the response against that schema. `ajv-formats` enables format checks such as the `date` fields in the booking schema:
+
+```ts
+const ajv = new Ajv({ allErrors: true });
+addFormats(ajv);
+const validateResponse = ajv.compile(createBookingSchema);
+
+const isValid = validateResponse(response);
+expect(isValid, ajv.errorsText(validateResponse.errors)).toBe(true);
+
+// Keep targeted value checks for important business behavior.
+expect(response.bookingid).toBeGreaterThan(0);
+expect(response.booking).toEqual(payload);
+```
+
+Schema validation checks structure, not whether every value is the expected business value. Keep focused assertions for important values, and use the schema for the broader shape. For a response containing an array of records, define an array schema with an `items` schema and validate the collection so every item is checked.
+
+Schemas can be drafted from an example response with [Liquid Technologies' JSON-to-Schema converter](https://www.liquid-technologies.com/online-json-to-schema-converter), then reviewed and maintained by the tester against the API contract or documentation. Validate schemas and example responses with a tool such as [JSON Schema Validator](https://www.jsonschemavalidator.net/). AJV is the open-source validator used by this project; see its [getting started guide](https://ajv.js.org/guide/getting-started.html).
+
+---
+
+## 5-Step API Testing Process
+
+API tests follow the same common setup/action/verification pattern used in UI testing:
+
+1. **Setup** - prepare the test environment and resources through fixtures.
+   - Usually belongs in `src/fixtures/booker.fixture.ts`.
+   - This can expose API clients, authentication state, configuration, or reusable test setup.
+2. **Payload** - create the request body.
+   - Use `src/utils/DataGenerator.ts` for generated data such as credentials or customer profiles.
+   - A test can instead create a typed booking payload directly in `booking-crud.e2e.spec.ts`.
+3. **Create Request** - send the API request.
+   - The booking fixture and `BookingApi` create the request on behalf of the test.
+   - `ApiHelper` contains the reusable HTTP methods, including `post()`.
+4. **Response** - receive and process the API response.
+   - `BookingApi` and `ApiHelper` handle the HTTP call and response parsing.
+   - Low-level response handling belongs in `ApiHelper`; endpoint-specific behavior belongs in `BookingApi`.
+5. **Verification** - assert the result.
+   - Assertions stay in `booking-crud.e2e.spec.ts` or the relevant E2E spec.
+
+This process is common in both UI and API testing: fixtures prepare setup, utilities generate data or perform repeated operations, and the spec/test owns the final behavior and assertions.
+
+### DataGenerator
+
+`src/utils/DataGenerator.ts` is a small utility for generating test data. It can generate individual values and composed objects.
+
+Example credentials:
+
+```ts
+/** Username + password pair. */
+static credentials(): Credentials {
+    return {
+        username: DataGenerator.username(),
+        password: DataGenerator.password(),
+    };
+}
+```
+
+Example customer profile:
+
+```ts
+/** Full profile — credentials + checkout fields + contact. */
+static userProfile(): UserProfile {
+    const firstName = DataGenerator.firstName();
+    const lastName = DataGenerator.lastName();
+    return {
+        username: DataGenerator.username(),
+        password: DataGenerator.password(),
+        firstName,
+        lastName,
+        fullName: `${firstName} ${lastName}`,
+        email: faker.internet.email({ firstName, lastName }),
+        phone: DataGenerator.phone(),
+        postalCode: DataGenerator.postalCode(),
+    };
+}
+```
+
+`DataGenerator` can therefore provide values such as a username, password, credentials, first name, last name, full name, email, phone number, and postal code. It is a convenience; tests do not have to use it. They may create a booking payload with a typed `Booking` interface instead.
+
+### Booking API flow
+
+The test calls `createBooking()` on `BookingApi`, or creates a payload and passes it to the API client:
+
+```ts
+const response = await bookingApi.createBooking(payload);
+```
+
+`createBooking()` creates a successful typed booking response, and it uses `createBookingResponse()` internally:
+
+```ts
+async createBooking(payload: Booking): Promise<CreateBookingResponse> {
+    const response = await this.createBookingResponse(payload);
+    if (!this.apiHelper.isSuccess(response)) {
+        throw new Error(`[BookingApi] create booking failed: ${response.status()}`);
+    }
+
+    return {
+        bookingid: (await response.json()).bookingid,
+        booking: payload,
+    };
+}
+```
+
+`createBookingResponse()` sends the raw POST request and returns the Playwright `APIResponse`:
+
+```ts
+async createBookingResponse(payload: unknown): Promise<APIResponse> {
+    return this.apiHelper.post(
+        `${this.baseUrl}/booking`,
+        payload,
+        { headers: JSON_HEADERS }
+    );
+}
+```
+
+`createBookingResponse()` is therefore responsible for endpoint URL construction and the HTTP call, while `ApiHelper.post()` is responsible for the reusable Playwright request mechanics.
+
+`ApiHelper` is in `src/utils/ApiHelper.ts`. It centralizes API methods such as GET, POST, PUT, PATCH, and DELETE, along with headers, body data, query parameters, response parsing, and timeout handling.
+
+---
+
 ## Open Items / Follow-ups
 
 - Create `tsconfig.json` (and install `typescript`) if type-checking/aliases are wanted.
